@@ -5,6 +5,19 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.82.0] - 2026-12-18
+
+### Added
+
+- **`torrent_session` names each torrent after the release it was grabbed as** ([#717](https://github.com/brunoga/pipeliner/pull/717)). A client names a torrent after its content, and a release packed in a folder called "Downloads" reached the janitor's email under that name. `torrent_session` now sets `torrent_grab_title`, the release name, and `torrent_grab_pipeline` for each torrent pipeliner added. It looks them up in the grab records by info hash. Torrents added by hand get neither field.
+- **`torrent_failed` keeps its verdict in `torrent_failed_reason`** ([#717](https://github.com/brunoga/pipeliner/pull/717)). A sink that accepts the entry afterwards, such as `torrent_control`, replaces the accept reason. So the janitor's email said "removed (with data)" instead of why the torrent was dead. The sample janitor card in `configs/torrent-janitor.star` now shows both new fields.
+
+### Removed
+
+- **Code nothing ran** ([#715](https://github.com/brunoga/pipeliner/pull/715)): the old single-hash tracker scrape, an unused response cache in the Blu-ray.com client, and several aliases and unused helpers. Behaviour is unchanged.
+
+**Why 1.82.0**: new entry fields.
+
 ## [1.81.0] - 2026-11-21
 
 ### Changed
