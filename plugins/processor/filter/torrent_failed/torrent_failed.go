@@ -82,6 +82,7 @@ func init() {
 		Role:        plugin.RoleProcessor,
 		Refusal:     plugin.RefusalPerRelease,
 		Requires:    plugin.RequireAll(entry.FieldTorrentState),
+		MayProduce:  []string{entry.FieldTorrentFailedReason},
 		Factory:     newPlugin,
 		Validate:    validate,
 		Schema: []plugin.FieldSchema{
@@ -120,6 +121,14 @@ type failedPlugin struct {
 	rates store.Bucket
 	// now is the reference time; overridable in tests.
 	now func() time.Time
+}
+
+// failed accepts e as a dead torrent and records why in a field of its own,
+// because a later node that accepts the entry -- torrent_control removing
+// the torrent, say -- replaces the accept reason a notification would show.
+func failed(e *entry.Entry, reason string) {
+	e.Set(entry.FieldTorrentFailedReason, reason)
+	e.Accept(reason)
 }
 
 func newPlugin(cfg map[string]any, db *store.SQLiteStore) (plugin.Plugin, error) {
@@ -207,7 +216,7 @@ func (p *failedPlugin) classify(tc *plugin.TaskContext, e *entry.Entry) bool {
 		if msg == "" {
 			msg = "client reported an error"
 		}
-		e.Accept(fmt.Sprintf("%s: errored: %s", pluginName, msg))
+		failed(e, fmt.Sprintf("%s: errored: %s", pluginName, msg))
 		tc.Logger.Info(pluginName+": failed torrent", "torrent", e.Title, "cause", "errored", "error", msg)
 		return false
 	}
@@ -238,7 +247,7 @@ func (p *failedPlugin) classify(tc *plugin.TaskContext, e *entry.Entry) bool {
 
 	inactive := p.now().Sub(ref)
 	if inactive >= p.stallTimeout {
-		e.Accept(fmt.Sprintf("%s: %s with no activity for %s (stall_timeout %s)",
+		failed(e, fmt.Sprintf("%s: %s with no activity for %s (stall_timeout %s)",
 			pluginName, state, inactive.Round(time.Minute), p.stallTimeout))
 		tc.Logger.Info(pluginName+": failed torrent", "torrent", e.Title, "cause", state, "inactive", inactive)
 		return false
@@ -246,7 +255,7 @@ func (p *failedPlugin) classify(tc *plugin.TaskContext, e *entry.Entry) bool {
 
 	watched, slow := p.tooSlow(tc, e)
 	if slow != "" {
-		e.Accept(fmt.Sprintf("%s: too slow: %s", pluginName, slow))
+		failed(e, fmt.Sprintf("%s: too slow: %s", pluginName, slow))
 		tc.Logger.Info(pluginName+": failed torrent", "torrent", e.Title, "cause", "slow", "detail", slow)
 		return watched
 	}

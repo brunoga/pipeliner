@@ -20,6 +20,12 @@ Classifier for dead grabs: **accepts** torrents whose download has failed — er
 
 A slow-but-moving download keeps refreshing its last-activity timestamp, so `stall_timeout` never fails it no matter how long it takes. A stalled torrent with no timing information at all is kept (rejected) rather than guessed at.
 
+## Fields set on entry
+
+| Field | Description |
+|-------|-------------|
+| `torrent_failed_reason` | The verdict on an accepted torrent: `errored: …`, `… with no activity for …` or `too slow: …`. It is the same text as the accept reason, but it lasts: a sink that accepts the entry afterwards, such as `torrent_control`, replaces the accept reason, so a notification should show this field instead. |
+
 ## Trickles: `max_eta`
 
 A swarm serving a few KB/s keeps the last-activity time fresh while the download would take months. With `max_eta` set, every run stores a sample of each downloading torrent's all-time downloaded counter in the `torrent_failed_rates` bucket, keyed by info-hash, and judges the torrent on the **best** of three rates:

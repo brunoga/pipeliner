@@ -32,8 +32,10 @@ package torrent_session
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/brunoga/pipeliner/internal/entry"
+	"github.com/brunoga/pipeliner/internal/grabs"
 	"github.com/brunoga/pipeliner/internal/plugin"
 	"github.com/brunoga/pipeliner/internal/store"
 	"github.com/brunoga/pipeliner/internal/torrentclient"
@@ -71,6 +73,8 @@ func init() {
 			entry.FieldTorrentLabel,
 			entry.FieldTorrentTrackerHost,
 			entry.FieldTorrentCompletedAt,
+			entry.FieldTorrentGrabTitle,
+			entry.FieldTorrentGrabPipeline,
 		},
 		Factory:  newPlugin,
 		Validate: validate,
@@ -101,15 +105,22 @@ func validate(cfg map[string]any) []error {
 type sessionSourcePlugin struct {
 	backend string
 	client  torrentclient.Client
+	// grabs names the release each torrent was added as, when pipeliner
+	// added it; nil without a database.
+	grabs *grabs.Store
 }
 
-func newPlugin(cfg map[string]any, _ *store.SQLiteStore) (plugin.Plugin, error) {
+func newPlugin(cfg map[string]any, db *store.SQLiteStore) (plugin.Plugin, error) {
 	backend, _ := cfg["backend"].(string)
 	client, err := torrentclient.New(backend, torrentclient.ConfigFromMap(cfg))
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", pluginName, err)
 	}
-	return &sessionSourcePlugin{backend: backend, client: client}, nil
+	p := &sessionSourcePlugin{backend: backend, client: client}
+	if db != nil {
+		p.grabs = grabs.NewStore(db.Bucket(grabs.BucketName))
+	}
+	return p, nil
 }
 
 func (p *sessionSourcePlugin) Name() string { return pluginName }
@@ -160,6 +171,16 @@ func (p *sessionSourcePlugin) Generate(ctx context.Context, tc *plugin.TaskConte
 		}
 		if !t.LastActivity.IsZero() {
 			e.Set(entry.FieldTorrentLastActivity, t.LastActivity)
+		}
+		if p.grabs != nil && t.Hash != "" {
+			if rec, ok := p.grabs.Get(strings.ToLower(t.Hash)); ok {
+				if rec.Title != "" {
+					e.Set(entry.FieldTorrentGrabTitle, rec.Title)
+				}
+				if rec.Task != "" {
+					e.Set(entry.FieldTorrentGrabPipeline, rec.Task)
+				}
+			}
 		}
 		entries = append(entries, e)
 	}

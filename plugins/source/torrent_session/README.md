@@ -44,6 +44,8 @@ Connection keys mirror the corresponding download sink's config:
 | `torrent_label` | string | Client-side label/category — only when set |
 | `torrent_tracker_host` | string | Primary tracker host — only when the client reports one |
 | `torrent_completed_at` | time | When the download finished — only once complete |
+| `torrent_grab_title` | string | The release name pipeliner added the torrent as, from its grab record — only for torrents pipeliner added. A client names a torrent after its content, which can be a folder such as "Downloads", so this is the name to show in a notification |
+| `torrent_grab_pipeline` | string | The pipeline that added the torrent — only for torrents pipeliner added |
 
 `torrent_connected_seeds` counts **live connections to this client**, not the
 swarm size a tracker advertises. That is a different measurement from
@@ -87,4 +89,4 @@ See `configs/torrent-janitor.star` for full session-janitor and failed-grab-reco
 |----------|-------|
 | Role | `source` |
 | Produces | `title`, `source`, `torrent_info_hash`, `torrent_state`, `torrent_ratio`, `torrent_seed_time`, `torrent_added_at`, `torrent_progress`, `torrent_download_dir`, `torrent_file_size`, `torrent_downloaded`, `torrent_uploaded`, `torrent_download_rate`, `torrent_upload_rate`, `torrent_connected_seeds`, `torrent_connected_peers` |
-| MayProduce | `torrent_error`, `torrent_last_activity`, `torrent_eta`, `torrent_label`, `torrent_tracker_host`, `torrent_completed_at` |
+| MayProduce | `torrent_error`, `torrent_last_activity`, `torrent_eta`, `torrent_label`, `torrent_tracker_host`, `torrent_completed_at`, `torrent_grab_title`, `torrent_grab_pipeline` |
