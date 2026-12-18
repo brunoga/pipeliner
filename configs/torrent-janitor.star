@@ -68,11 +68,11 @@ JANITOR_REPORT = """
 {{range .Entries}}
 <tr><td style="background:#ffffff;border-left:1px solid #e5e7eb;border-right:1px solid #e5e7eb;border-bottom:1px solid #e5e7eb;padding:18px 22px;">
 
-<div style="font-size:15px;font-weight:600;color:#111827;line-height:1.4;word-break:break-word;">{{.Title}}</div>
+{{$e := .}}<div style="font-size:15px;font-weight:600;color:#111827;line-height:1.4;word-break:break-word;">{{with index .Fields "torrent_grab_title"}}{{.}}{{else}}{{.Title}}{{end}}</div>{{with index .Fields "torrent_grab_title"}}{{if ne . $e.Title}}<div style="color:#6b7280;font-size:12px;line-height:1.5;padding-top:2px;word-break:break-word;">in Deluge as {{$e.Title}}</div>{{end}}{{end}}
 
 {{with index .Fields "torrent_state"}}<div style="padding-top:8px;"><span style="background:#fee2e2;color:#991b1b;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding:3px 9px;border-radius:99px;white-space:nowrap;">{{.}}</span></div>{{end}}
 
-{{with .AcceptReason}}<div style="color:#b91c1c;font-size:13px;line-height:1.5;padding-top:10px;">{{.}}</div>{{end}}
+{{with index .Fields "torrent_failed_reason"}}<div style="color:#b91c1c;font-size:13px;line-height:1.5;padding-top:10px;">{{.}}</div>{{end}}
 {{with index .Fields "torrent_error"}}<div style="color:#6b7280;font-size:12px;line-height:1.5;padding-top:4px;">{{.}}</div>{{end}}
 
 {{$p := index .Fields "torrent_progress"}}
@@ -171,6 +171,6 @@ output("notify", upstream=purged, via="email", config=SMTP,
 #   output("notify", upstream=purged, via="pushover",
 #          config={"user": pushover_user, "token": pushover_token},
 #          title="Dead torrent purged",
-#          body="{{range .Entries}}{{.Title}} — {{.AcceptReason}}\n{{end}}")
+#          body="{{range .Entries}}{{with index .Fields \"torrent_grab_title\"}}{{.}}{{else}}{{.Title}}{{end}} — {{index .Fields \"torrent_failed_reason\"}}\n{{end}}")
 
 pipeline("failed-grab-recovery", schedule="1h")

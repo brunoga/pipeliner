@@ -13,7 +13,9 @@ import (
 	"time"
 
 	"github.com/brunoga/pipeliner/internal/entry"
+	"github.com/brunoga/pipeliner/internal/grabs"
 	"github.com/brunoga/pipeliner/internal/plugin"
+	"github.com/brunoga/pipeliner/internal/store"
 )
 
 func makeCtx() *plugin.TaskContext {
@@ -235,5 +237,61 @@ func TestRegistration(t *testing.T) {
 		if !found {
 			t.Errorf("Produces missing %s", f)
 		}
+	}
+}
+
+// TestGrabTitleFromTheGrabRecord: Deluge named a dead torrent "Downloads",
+// after the folder its content came in, so the janitor's email could not say
+// what it was. The session names each torrent pipeliner added after the
+// release it was added as; a torrent added by hand gets neither field.
+func TestGrabTitleFromTheGrabRecord(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v2/auth/login":
+			w.Write([]byte("Ok.")) //nolint:errcheck
+		case "/api/v2/torrents/info":
+			json.NewEncoder(w).Encode([]map[string]any{ //nolint:errcheck
+				{"hash": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "name": "Downloads", "state": "stalledDL", "save_path": "/downloads"},
+				{"hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "name": "Hand.Added", "state": "uploading", "save_path": "/downloads"},
+			})
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+
+	db, err := store.OpenSQLite(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if err := grabs.NewStore(db.Bucket(grabs.BucketName)).Put("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", grabs.Record{
+		URL: "magnet:?xt=urn:btih:aaaa", Title: "The Pendragon Cycle Rise of the Merlin S01E01 1080p WEB-DL", Task: "tvshows", AddedAt: time.Now(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	host, port := hostPort(t, srv.URL)
+	p, err := newPlugin(map[string]any{"backend": "qbittorrent", "host": host, "port": port}, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries, err := p.(*sessionSourcePlugin).Generate(context.Background(), makeCtx())
+	if err != nil {
+		t.Fatal(err)
+	}
+	byName := map[string]*entry.Entry{}
+	for _, e := range entries {
+		byName[e.Title] = e
+	}
+	dl := byName["Downloads"]
+	if got := dl.GetString(entry.FieldTorrentGrabTitle); got != "The Pendragon Cycle Rise of the Merlin S01E01 1080p WEB-DL" {
+		t.Errorf("torrent_grab_title = %q", got)
+	}
+	if got := dl.GetString(entry.FieldTorrentGrabPipeline); got != "tvshows" {
+		t.Errorf("torrent_grab_pipeline = %q", got)
+	}
+	if _, ok := byName["Hand.Added"].Get(entry.FieldTorrentGrabTitle); ok {
+		t.Error("a torrent pipeliner did not add must carry no torrent_grab_title")
 	}
 }

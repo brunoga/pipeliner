@@ -84,6 +84,36 @@ func TestStalledPastTimeoutAccepted(t *testing.T) {
 	}
 }
 
+// TestFailedReasonOutlivesTheAcceptReason: the janitor's email showed
+// "torrent_control: removed (with data)" instead of why the torrent was dead,
+// because torrent_control accepts the entry after torrent_failed and replaces
+// its accept reason. The verdict is kept in a field of its own.
+func TestFailedReasonOutlivesTheAcceptReason(t *testing.T) {
+	p := newTestPlugin(t, nil)
+	e := sessionEntry("downloading", map[string]any{
+		entry.FieldTorrentLastActivity: now.Add(-5 * time.Hour),
+		entry.FieldTorrentAddedAt:      now.Add(-48 * time.Hour),
+	})
+	classify(t, p, e)
+	if !e.IsAccepted() {
+		t.Fatalf("should be accepted, reason=%q", e.RejectReason)
+	}
+	e.Accept("torrent_control: removed (with data)")
+	if got := e.GetString(entry.FieldTorrentFailedReason); !strings.Contains(got, "no activity for") {
+		t.Errorf("torrent_failed_reason = %q, want the stall verdict", got)
+	}
+}
+
+// A healthy torrent carries no verdict.
+func TestNoFailedReasonWhenHealthy(t *testing.T) {
+	p := newTestPlugin(t, nil)
+	e := sessionEntry("seeding", nil)
+	classify(t, p, e)
+	if _, ok := e.Get(entry.FieldTorrentFailedReason); ok {
+		t.Error("a healthy torrent must not carry torrent_failed_reason")
+	}
+}
+
 func TestStalledWithinTimeoutRejected(t *testing.T) {
 	p := newTestPlugin(t, nil)
 	e := sessionEntry("stalled", map[string]any{

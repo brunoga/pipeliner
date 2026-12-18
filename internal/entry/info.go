@@ -287,13 +287,25 @@ const (
 	// Torrent session fields — set by the torrent_session source, which emits
 	// one entry per torrent in a download client's session. The info-hash is
 	// carried in FieldTorrentInfoHash (same field the metainfo plugins set).
-	FieldTorrentState        = "torrent_state"           // normalized client state, see torrentclient.States
-	FieldTorrentRatio        = "torrent_ratio"           // upload ratio (float)
-	FieldTorrentSeedTime     = "torrent_seed_time"       // cumulative seeding time in seconds
-	FieldTorrentAddedAt      = "torrent_added_at"        // when the torrent was added to the session
-	FieldTorrentLastActivity = "torrent_last_activity"   // last upload/download activity (absent when unknown)
-	FieldTorrentProgress     = "torrent_progress"        // download completion percentage, 0-100
-	FieldTorrentError        = "torrent_error"           // client error message when torrent_state == "errored"
+	FieldTorrentState        = "torrent_state"         // normalized client state, see torrentclient.States
+	FieldTorrentRatio        = "torrent_ratio"         // upload ratio (float)
+	FieldTorrentSeedTime     = "torrent_seed_time"     // cumulative seeding time in seconds
+	FieldTorrentAddedAt      = "torrent_added_at"      // when the torrent was added to the session
+	FieldTorrentLastActivity = "torrent_last_activity" // last upload/download activity (absent when unknown)
+	FieldTorrentProgress     = "torrent_progress"      // download completion percentage, 0-100
+	FieldTorrentError        = "torrent_error"         // client error message when torrent_state == "errored"
+	// FieldTorrentGrabTitle and FieldTorrentGrabPipeline say what pipeliner
+	// added the torrent as: the release name and the pipeline, from the grab
+	// record written when a download sink added it. A client names a torrent
+	// after its content, which can be a folder called "Downloads"; this is
+	// the name the release was found under. Absent for torrents pipeliner did
+	// not add.
+	FieldTorrentGrabTitle    = "torrent_grab_title"
+	FieldTorrentGrabPipeline = "torrent_grab_pipeline"
+	// FieldTorrentFailedReason is torrent_failed's verdict on a torrent it
+	// accepts as dead. It outlives the accept reason, which every later node
+	// that accepts the entry overwrites.
+	FieldTorrentFailedReason = "torrent_failed_reason"
 	FieldTorrentDownloadDir  = "torrent_download_dir"    // directory the torrent's data lives in
 	FieldTorrentDownloaded   = "torrent_downloaded"      // all-time downloaded payload in bytes
 	FieldTorrentUploaded     = "torrent_uploaded"        // all-time uploaded payload in bytes
